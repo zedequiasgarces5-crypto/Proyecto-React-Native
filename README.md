@@ -1,7 +1,6 @@
 Alexey Garcés Herrera 3ro ing informática 
 
 # Proyecto-React-Native
-3. README.md (instrucciones del repositorio)
 
 ```markdown
 # 📸 StickerSmash
