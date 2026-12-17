@@ -126,7 +126,478 @@ git push -u origin main
 
 Tu enlace al repositorio será: https://github.com/<tu-usuario>/StickerSmash
 
----
+ Archivos del proyecto
+
+src/app/_layout.tsx
+
+```tsx
+import { NativeTabs } from 'expo-router/native-tabs';
+import { StatusBar } from 'expo-status-bar';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
+
+export default function RootLayout() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <NativeTabs
+        tintColor="#ffd33d"
+        backgroundColor="#25292e"
+        indicatorColor="rgba(255, 211, 61, 0.2)"
+        rippleColor="rgba(255, 211, 61, 0.3)"
+      >
+        <NativeTabs.Trigger name="index">
+          <NativeTabs.Trigger.Label>Home</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon
+            sf={{ default: 'house', selected: 'house.fill' }}
+            md="home"
+          />
+        </NativeTabs.Trigger>
+        <NativeTabs.Trigger name="about">
+          <NativeTabs.Trigger.Label>About</NativeTabs.Trigger.Label>
+          <NativeTabs.Trigger.Icon
+            sf={{ default: 'info.circle', selected: 'info.circle.fill' }}
+            md="info"
+          />
+        </NativeTabs.Trigger>
+      </NativeTabs>
+      <StatusBar style="light" />
+    </GestureHandlerRootView>
+  );
+}
+```
+
+src/app/index.tsx
+
+```tsx
+import * as ImagePicker from 'expo-image-picker';
+import * as MediaLibrary from 'expo-media-library';
+import { useEffect, useRef, useState } from 'react';
+import {
+  Alert,
+  Platform,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
+import { captureRef } from 'react-native-view-shot';
+
+import EmojiPicker from '@/components/emoji-picker';
+import EmojiSticker from '@/components/emoji-sticker';
+import ImageViewer from '@/components/imagen-viewer';
+
+export default function Index() {
+  const [selectedImage, setSelectedImage] = useState<string | null>(null);
+  const [isPickerVisible, setIsPickerVisible] = useState(false);
+  const [emoji, setEmoji] = useState<string | null>(null);
+
+  const imageRef = useRef<React.ComponentRef<typeof View>>(null);
+
+  const [permissionResponse, requestPermission] = MediaLibrary.usePermissions({
+    writeOnly: true,
+  });
+
+  useEffect(() => {
+    if (Platform.OS !== 'web' && !permissionResponse?.granted) {
+      requestPermission();
+    }
+  }, [permissionResponse]);
+
+  const pickImageAsync = async () => {
+    const result = await ImagePicker.launchImageLibraryAsync({
+      mediaTypes: ['images'],
+      allowsEditing: true,
+      quality: 1,
+    });
+
+    if (!result.canceled) {
+      setSelectedImage(result.assets[0].uri);
+      setEmoji(null);
+    } else {
+      Alert.alert('No seleccionaste ninguna imagen.');
+    }
+  };
+
+  const onSelectEmoji = (selectedEmoji: string) => {
+    setEmoji(selectedEmoji);
+    setIsPickerVisible(false);
+  };
+
+  const saveImage = async () => {
+    if (!imageRef.current) return;
+
+    const uri = await captureRef(imageRef, { format: 'png', quality: 1 });
+
+    if (Platform.OS === 'web') {
+      const link = document.createElement('a');
+      link.href = uri;
+      link.download = 'sticker-smash.png';
+      link.click();
+    } else {
+      await MediaLibrary.saveToLibraryAsync(uri);
+      Alert.alert('¡Imagen guardada en tu galería!');
+    }
+  };
+
+  return (
+    <SafeAreaView style={styles.container}>
+      <Text style={styles.title}>StickerSmash</Text>
+
+      <View ref={imageRef} collapsable={false} style={styles.imageContainer}>
+        {selectedImage ? (
+          <>
+            <ImageViewer imgSource={{ uri: selectedImage }} />
+            {emoji && <EmojiSticker emoji={emoji} />}
+          </>
+        ) : (
+          <Text style={styles.placeholderText}>No hay imagen seleccionada</Text>
+        )}
+      </View>
+
+      <View style={styles.optionsRow}>
+        <Pressable onPress={pickImageAsync} style={styles.button}>
+          <Text style={styles.buttonText}>Elegir imagen</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={() => setIsPickerVisible(true)}
+          style={[styles.button, !selectedImage && styles.buttonDisabled]}
+          disabled={!selectedImage}
+        >
+          <Text style={styles.buttonText}>Usar este emoji</Text>
+        </Pressable>
+
+        <Pressable
+          onPress={saveImage}
+          style={[styles.button, !selectedImage && styles.buttonDisabled]}
+          disabled={!selectedImage}
+        >
+          <Text style={styles.buttonText}>Guardar</Text>
+        </Pressable>
+      </View>
+
+      <EmojiPicker
+        isVisible={isPickerVisible}
+        onClose={() => setIsPickerVisible(false)}
+        onSelect={onSelectEmoji}
+      />
+    </SafeAreaView>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#25292e',
+    alignItems: 'center',
+    padding: 16,
+  },
+  title: {
+    color: '#fff',
+    fontSize: 24,
+    fontWeight: 'bold',
+    marginBottom: 12,
+  },
+  imageContainer: {
+    width: 320,
+    height: 440,
+    alignItems: 'center',
+    justifyContent: 'center',
+    backgroundColor: '#333',
+    borderRadius: 18,
+    overflow: 'hidden',
+    marginVertical: 16,
+  },
+  placeholderText: { color: '#fff' },
+  optionsRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  button: {
+    backgroundColor: '#007AFF',
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+  },
+  buttonDisabled: { opacity: 0.5 },
+  buttonText: { color: '#fff', fontSize: 14 },
+});
+```
+
+src/app/about.tsx
+
+```tsx
+import { StyleSheet, Text, View } from 'react-native';
+
+export default function AboutScreen() {
+  return (
+    <View style={styles.container}>
+      <Text style={styles.text}>About screen</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#25292e',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  text: { color: '#fff' },
+});
+```
+
+src/app/+not-found.tsx
+
+```tsx
+import { Link, Stack } from 'expo-router';
+import { StyleSheet, View } from 'react-native';
+
+export default function NotFoundScreen() {
+  return (
+    <>
+      <Stack.Screen options={{ title: 'Oops! Not Found' }} />
+      <View style={styles.container}>
+        <Link href="/" style={styles.button}>
+          Go back to Home screen!
+        </Link>
+      </View>
+    </>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#25292e',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+  button: {
+    fontSize: 20,
+    textDecorationLine: 'underline',
+    color: '#fff',
+  },
+});
+```
+
+src/components/imagen-viewer.tsx
+
+```tsx
+import { StyleSheet } from 'react-native';
+import { Image, ImageSource } from 'expo-image';
+
+type Props = {
+  imgSource: ImageSource;
+};
+
+export default function ImageViewer({ imgSource }: Props) {
+  return <Image source={imgSource} style={styles.image} />;
+}
+
+const styles = StyleSheet.create({
+  image: {
+    width: 320,
+    height: 440,
+    borderRadius: 18,
+  },
+});
+```
+
+src/components/emoji-picker.tsx
+
+```tsx
+import {
+  FlatList,
+  Modal,
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+} from 'react-native';
+
+const EMOJIS = ['😀', '😂', '❤️', '🔥', '⭐', '🎉', '😎', '🥳', '👍', '💯'];
+
+type Props = {
+  isVisible: boolean;
+  onClose: () => void;
+  onSelect: (emoji: string) => void;
+};
+
+export default function EmojiPicker({ isVisible, onClose, onSelect }: Props) {
+  return (
+    <Modal
+      animationType="slide"
+      transparent
+      visible={isVisible}
+      onRequestClose={onClose}
+    >
+      <View style={styles.overlay}>
+        <View style={styles.sheet}>
+          <View style={styles.header}>
+            <Text style={styles.title}>Elige un sticker</Text>
+            <Pressable onPress={onClose} style={styles.closeButton}>
+              <Text style={styles.closeText}>Cerrar</Text>
+            </Pressable>
+          </View>
+          <FlatList
+            data={EMOJIS}
+            keyExtractor={(item) => item}
+            numColumns={5}
+            renderItem={({ item }) => (
+              <Pressable
+                onPress={() => onSelect(item)}
+                style={styles.emojiButton}
+              >
+                <Text style={styles.emoji}>{item}</Text>
+              </Pressable>
+            )}
+          />
+        </View>
+      </View>
+    </Modal>
+  );
+}
+
+const styles = StyleSheet.create({
+  overlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.5)',
+    justifyContent: 'flex-end',
+  },
+  sheet: {
+    backgroundColor: '#25292e',
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 16,
+    maxHeight: '60%',
+  },
+  header: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 12,
+  },
+  title: { color: '#fff', fontSize: 18, fontWeight: 'bold' },
+  closeButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    backgroundColor: '#444',
+    borderRadius: 8,
+  },
+  closeText: { color: '#fff' },
+  emojiButton: { flex: 1, alignItems: 'center', padding: 10 },
+  emoji: { fontSize: 36 },
+});
+```
+
+src/components/emoji-sticker.tsx
+
+```tsx
+import { StyleSheet } from 'react-native';
+import { Gesture, GestureDetector } from 'react-native-gesture-handler';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSpring,
+} from 'react-native-reanimated';
+
+type Props = { emoji: string };
+
+export default function EmojiSticker({ emoji }: Props) {
+  const scale = useSharedValue(1);
+  const translateX = useSharedValue(0);
+  const translateY = useSharedValue(0);
+
+  const pan = Gesture.Pan().onChange((event) => {
+    translateX.value += event.changeX;
+    translateY.value += event.changeY;
+  });
+
+  const doubleTap = Gesture.Tap()
+    .numberOfTaps(2)
+    .onStart(() => {
+      scale.value = withSpring(scale.value === 1 ? 2 : 1);
+    });
+
+  const animatedStyle = useAnimatedStyle(() => ({
+    transform: [
+      { translateX: translateX.value },
+      { translateY: translateY.value },
+      { scale: scale.value },
+    ],
+  }));
+
+  return (
+    <GestureDetector gesture={Gesture.Simultaneous(pan, doubleTap)}>
+      <Animated.Text style={[styles.emoji, animatedStyle]}>
+        {emoji}
+      </Animated.Text>
+    </GestureDetector>
+  );
+}
+
+const styles = StyleSheet.create({
+  emoji: { fontSize: 100 },
+});
+```
+
+app.json (configuración de producción)
+
+```json
+{
+  "expo": {
+    "name": "StickerSmash",
+    "slug": "StickerSmash",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "stickersmash",
+    "userInterfaceStyle": "automatic",
+    "newArchEnabled": true,
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.example.stickersmash"
+    },
+    "android": {
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/images/adaptive-icon.png",
+        "backgroundColor": "#25292e"
+      },
+      "package": "com.example.stickersmash"
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "static",
+      "favicon": "./assets/images/favicon.png"
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 200,
+          "resizeMode": "contain",
+          "backgroundColor": "#25292e"
+        }
+      ],
+      [
+        "expo-media-library",
+        {
+          "photosPermission": "Permitir a StickerSmash acceder a tus fotos.",
+          "savePhotosPermission": "Permitir a StickerSmash guardar fotos en tu galería."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
 
 5. Recorrido completo de los 8 capítulos
 
@@ -136,6 +607,12 @@ Capítulo 1 — Creación del proyecto
 npx create-expo-app@latest StickerSmash
 cd StickerSmash
 ```
+Capítulo 1 — Creación del proyecto
+
+```bash
+npx create-expo-app@latest StickerSmash
+cd StickerSmash
+
 
 La plantilla default ya trae TypeScript, Expo Router y Metro.
 Se conserva la estructura src/app/ con enrutamiento basado en archivos.
